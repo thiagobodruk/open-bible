@@ -116,7 +116,7 @@ export function useRefBooks() {
 }
 
 /** Bible references found in a text become links that open a preview of the passage right below the line that holds them. One preview is open at a time. */
-export function useRefLinks() {
+export function useRefLinks(allow?: string[]) {
   const books = useRefBooks();
   const close = useUI((s) => s.close);
   const goTo = useStudy((s) => s.goTo);
@@ -132,7 +132,8 @@ export function useRefLinks() {
   };
 
   const refs = (s: string, key: string, where: string, line: string) => {
-    const found = findReferences(s, books);
+    // A limited answer links only references to the chapters it was given; a reference the AI added on its own stays plain text.
+    const found = findReferences(s, books).filter((f) => !allow || allow.includes(`${f.target.book.id}.${f.target.chapter}`));
     if (found.length === 0) return s;
     const out: React.ReactNode[] = [];
     let at = 0;
@@ -163,8 +164,8 @@ export function useRefLinks() {
 }
 
 /** Answer of the AI: paragraphs, lists, bold and italic, and Bible references that open a preview of the passage. */
-export function AiText({ text }: { text: string }) {
-  const { refs, preview } = useRefLinks();
+export function AiText({ text, allow }: { text: string; allow?: string[] }) {
+  const { refs, preview } = useRefLinks(allow);
   const blocks = useMemo(() => parse(text), [text]);
 
   const inline = (s: string, where: string, line: string): React.ReactNode[] => {

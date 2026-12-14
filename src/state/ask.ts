@@ -33,7 +33,7 @@ export const useAsk = create<AskStore>((set, get) => {
     controller?.abort();
     const c = new AbortController();
     controller = c;
-    set({ passage, messages: [...history, { role: 'user', content: question }, { role: 'assistant', content: '' }], status: 'loading', error: null });
+    set({ passage, messages: [...history, { role: 'user', content: question }, { role: 'assistant', content: '', allow: passage.strict ? passage.allow : undefined }], status: 'loading', error: null });
     const ready = new Promise<void>((resolve) => setTimeout(resolve, MIN_THINKING));
     let queue = ready;
     try {
@@ -80,7 +80,8 @@ export const useAsk = create<AskStore>((set, get) => {
     followUp: (question, lang) => {
       const { passage, messages, status } = get();
       if (!passage || status === 'loading' || status === 'streaming') return;
-      void run(messages, question, passage, lang);
+      // The limit to the chapter and its related passages is for the first answer; a follow-up may go further.
+      void run(messages, question, { ...passage, strict: false, allow: undefined }, lang);
     },
     retry: (lang) => {
       const { passage, messages } = get();

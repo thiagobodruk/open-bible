@@ -10,6 +10,10 @@ export interface AiPassage {
   wide?: { ref: string; text: string };
   /** Passages the app found related to this one, each "Reference: text". Used by the Relate shortcut. */
   related?: string[];
+  /** Questions about the passage itself (explain, summary, context): the AI may cite only the chapter and the related passages sent with it. */
+  strict?: boolean;
+  /** Chapters ("book.chapter") a strict answer may link to: the passage's own and the ones of its related passages. */
+  allow?: string[];
   /** A search by theme: there is no passage, and the AI answers with a list of passages. */
   topic?: boolean;
   /** Verses the app's own search found for a theme search, each "Reference (VERSION): text". The AI picks from them. */
@@ -19,6 +23,8 @@ export interface AiPassage {
 export interface AiMessage {
   role: 'user' | 'assistant';
   content: string;
+  /** On a strict answer: the chapters ("book.chapter") whose references may become links. Other references stay plain text. */
+  allow?: string[];
 }
 
 /** limit: too many questions in one minute. daily: this device's daily limit. busy: the service quota ran out. */
@@ -46,7 +52,7 @@ export async function askAI({ question, passage, lang, history, signal, onText }
     res = await fetch(`${AI_URL.replace(/\/$/, '')}/ask`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ question, passage: { ref: passage.ref, version: passage.version, text: passage.text, related: passage.related, candidates: passage.candidates }, mode: passage.topic ? 'topic' : undefined, lang, history }),
+      body: JSON.stringify({ question, passage: { ref: passage.ref, version: passage.version, text: passage.text, context: passage.wide, related: passage.related, candidates: passage.candidates, strict: passage.strict || undefined }, mode: passage.topic ? 'topic' : undefined, lang, history: history.map(({ role, content }) => ({ role, content })) }),
       signal,
     });
   } catch {
