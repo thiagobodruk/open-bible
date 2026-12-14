@@ -72,7 +72,7 @@ export function AskSheet() {
         {passage && <div className="ask-ref">{passage.topic ? t('askTopicRef', { abbr: passage.version }) : `${passage.ref} · ${passage.version}`}</div>}
         {messages.map((m, i) => (
           <div key={i} ref={i === messages.length - 2 ? asked : undefined} className={`ask-msg ${m.role}`}>
-            {m.content ? (m.role === 'assistant' ? <AiText text={m.content} /> : m.content) : busy && i === messages.length - 1 ? <span className="ask-dots" role="status" aria-label={t('askThinking')}><i /><i /><i /></span> : null}
+            {m.content ? (m.role === 'assistant' ? <AiText text={m.content} allow={m.allow} /> : m.content) : busy && i === messages.length - 1 ? <span className="ask-dots" role="status" aria-label={t('askThinking')}><i /><i /><i /></span> : null}
           </div>
         ))}
         {answer?.role === 'assistant' && answer.content && !busy && status !== 'error' && (

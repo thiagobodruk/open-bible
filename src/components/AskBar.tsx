@@ -38,7 +38,7 @@ export function AskBar() {
     ? refLabel(bookName(book), chapter, selection[0], selection[selection.length - 1])
     : refLabel(bookName(book), chapter);
 
-  const ask = (q: string, related?: string[]) => {
+  const ask = (q: string, related?: string[], limit?: string[]) => {
     const asked = q.trim();
     if (!asked || !verses.length) return;
     const passage: AiPassage = {
@@ -49,39 +49,55 @@ export function AskBar() {
         ? { ref: refLabel(bookName(book), chapter), text: verses.map((v, i) => `${i + 1} ${v}`).join('\n').slice(0, MAX_TEXT) }
         : undefined,
       related: related?.length ? related : undefined,
+      strict: limit ? true : undefined,
+      allow: limit,
     };
     useAsk.getState().start(asked, passage, uiLang);
     open('ask');
   };
 
-  /** Starts from the cross-references of the selection, which are only a lead: the AI may go further. */
-  const relate = async () => {
-    if (!verses.length) return;
-    trackFeature('ask_relate');
+  /** The cross-references of the selection, each "Reference: text", and the chapters they point to. Empty when the references file is unavailable. */
+  const crossRefs = async () => {
     let related: string[] = [];
+    const chapters = new Set([`${book}.${chapter}`]);
     try {
       const found = (await xrefsFor(book, chapter, numbers)).slice(0, MAX_RELATED);
       related = await Promise.all(
         found.map(async (x) => {
+          chapters.add(`${x.book}.${x.chapter}`);
           const label = refLabel(bookName(x.book), x.chapter, x.first, x.last);
           const body = (await loadBook(versionId, x.book))?.chapters[x.chapter - 1]?.slice(x.first - 1, x.last).join(' ') ?? '';
           return body ? `${label}: ${body.slice(0, RELATED_SNIPPET)}` : label;
         }),
       );
     } catch {
-      // Without the references file the AI still relates the passage on its own.
+      // Without the references file the AI still answers from the chapter.
     }
-    ask(t('askRelateQ'), related);
+    return { related, allow: [...chapters] };
+  };
+
+  /** Starts from the cross-references of the selection, which are only a lead: the AI may go further. */
+  const relate = async () => {
+    if (!verses.length) return;
+    trackFeature('ask_relate');
+    ask(t('askRelateQ'), (await crossRefs()).related);
+  };
+
+  /** Summary, explanation and context: the answer rests on the chapter and on the related passages, and cites only those. */
+  const grounded = async (q: string) => {
+    if (!verses.length) return;
+    const { related, allow } = await crossRefs();
+    ask(q, related, allow);
   };
 
   return (
     <Sheet modeless compact title={t('askTitle')} icon={Sparkle} onClose={closeBar}>
       <div className="ask-body">
         <div className="ask-chips" ref={chips}>
-          <button className="chip-btn" onClick={() => ask(t('askSummaryQ'))}>{t('askSummary')}</button>
-          <button className="chip-btn" onClick={() => ask(t('askExplainQ'))}>{t('askExplain')}</button>
+          <button className="chip-btn" onClick={() => grounded(t('askSummaryQ'))}>{t('askSummary')}</button>
+          <button className="chip-btn" onClick={() => grounded(t('askExplainQ'))}>{t('askExplain')}</button>
           <button className="chip-btn" onClick={relate}>{t('askRelate')}</button>
-          <button className="chip-btn" onClick={() => ask(t('askContextQ'))}>{t('askContext')}</button>
+          <button className="chip-btn" onClick={() => grounded(t('askContextQ'))}>{t('askContext')}</button>
         </div>
         <PromptField
           context={ref}
